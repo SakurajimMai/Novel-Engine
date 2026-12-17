@@ -1,0 +1,50 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+
+# Node / npm & package tarballs
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.tgz
+
+# Tests & test artifacts
+test/
+tests/
+test_*.py
+*_test.py
+*.test.js
+*.test.mjs
+.pytest_cache/
+.coverage
+coverage/
+htmlcov/
+
+# Local databases, backups & environment files
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
+*.db
+*.bak
+.env
+.env.*
+
+# Logs, temp & editor/OS files
+*.log
+*.tmp
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

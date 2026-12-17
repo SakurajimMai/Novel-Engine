@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Novel-Engine · 中文创作工作台</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand" title="Novel-Engine 本地创作工作台">
+          <span class="brand-seal" aria-hidden="true">墨</span>
+          <div class="brand-text">
+            <span class="brand-name">Novel-Engine</span>
+            <span class="brand-sub">中文创作工作台</span>
+          </div>
+        </div>
+        <div class="divider-v" aria-hidden="true"></div>
+        <div class="active-book-bar" id="activeBookBar">
+          <span class="book-crumb-empty">未选择作品</span>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="version-picker" id="versionPickerWrap" hidden>
+          <label for="versionSelect">正式版本</label>
+          <select id="versionSelect" aria-label="选择查看的正式版本"></select>
+        </div>
+        <div class="harness-pill" id="harnessPill" title="Harness 能力协商状态">
+          <span class="dot dot-pending"></span>
+          <span id="harnessPillText">连接契约中…</span>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="btnRefreshAll" title="从后端重新同步书库与当前作品">
+            同步状态
+          </button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnToggleLog" aria-expanded="false">
+            契约日志 <span class="badge-count" id="logCount">0</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Global Alert / Capability Banner -->
+    <div class="global-banner" id="globalBanner" hidden role="alert"></div>
+
+    <!-- Main 3-Pane Studio -->
+    <main class="studio">
+      <!-- Left Rail: Books & Chapters -->
+      <aside class="rail-left">
+        <!-- Books Section -->
+        <section class="panel-section books-section">
+          <div class="section-header">
+            <h2>作品库</h2>
+            <button type="button" class="btn btn-primary btn-xs" id="btnOpenCreateBook">+ 新建作品</button>
+          </div>
+          <div class="book-list" id="bookList" role="listbox" aria-label="作品列表">
+            <div class="empty-hint">正在加载作品库…</div>
+          </div>
+        </section>
+
+        <!-- Chapters & Search Section -->
+        <section class="panel-section chapters-section">
+          <div class="section-header">
+            <div class="subtab-group" role="tablist">
+              <button type="button" class="subtab active" id="tabNavChapters" role="tab" aria-selected="true">
+                章节 <span class="count-pill" id="chapterCount">0</span>
+              </button>
+              <button type="button" class="subtab" id="tabNavSearch" role="tab" aria-selected="false">
+                检索 <span class="count-pill" id="otherRecordCount">0</span>
+              </button>
+            </div>
+            <button type="button" class="btn btn-secondary btn-xs" id="btnNewChapter" disabled>+ 新建章节</button>
+          </div>
+
+          <div class="chapter-list" id="chapterList">
+            <div class="empty-hint">请先选择或创建一本作品</div>
+          </div>
+
+          <div class="search-panel" id="searchPanel" hidden>
+            <form class="search-form" id="officialSearchForm" autocomplete="off">
+              <input type="text" id="inputSearchKeyword" placeholder="检索正式版关键词…">
+              <button type="submit" class="btn btn-secondary btn-xs" id="btnRunSearch">检索</button>
+            </form>
+            <div class="search-meta" id="searchMeta">检索范围：当前正式版本（search）</div>
+            <div class="record-list" id="searchResultList">
+              <div class="empty-hint">输入关键词或直接点击检索查看正式记录</div>
+            </div>
+          </div>
+        </section>
+      </aside>
+
+      <!-- Center Pane: Editor & Official Readback -->
+      <section class="workspace-center">
+        <div class="workspace-tabs">
+          <div class="tab-bar" role="tablist">
+            <button type="button" class="tab-btn active" id="tabEditor" role="tab" aria-selected="true">
+              章节编辑与制稿
+            </button>
+            <button type="button" class="tab-btn" id="tabReadback" role="tab" aria-selected="false">
+              正式稿回读
+            </button>
+            <button type="button" class="tab-btn" id="tabRenderBook" role="tab" aria-selected="false">
+              全书正式阅读稿
+            </button>
+          </div>
+          <div class="workspace-meta" id="workspaceMeta"></div>
+        </div>
+
+        <!-- Inline Conflict / Stale / Error Banner -->
+        <div class="conflict-banner" id="conflictBanner" hidden role="alert"></div>
+
+        <!-- Historical Version Notice -->
+        <div class="history-banner" id="historyBanner" hidden>
+          <span>当前正在回读历史正式版 <strong id="historyVersionLabel"></strong>（只读视角）。编辑提案将始终基于最新正式版。</span>
+          <button type="button" class="btn btn-secondary btn-xs" id="btnBackLatest">返回最新正式版</button>
+        </div>
+
+        <!-- Tab 1: Chapter Editor -->
+        <div class="pane-body" id="paneEditor">
+          <div class="empty-state" id="editorEmptyState">
+            <div class="empty-icon" aria-hidden="true">卷</div>
+            <h3>开始中文创作</h3>
+            <p>请在左侧新建或选择一本作品，再选择已有章节或点击「新建章节」。所有编辑仅生成待审提案，经作者明确批准后才写入正式稿。</p>
+            <button type="button" class="btn btn-primary" id="btnEmptyCreateBook">新建第一本作品</button>
+          </div>
+
+          <form class="editor-form" id="editorForm" hidden autocomplete="off">
+            <div class="editor-toolbar">
+              <div class="field-row">
+                <label class="field field-sm">
+                  <span>记录 ID</span>
+                  <input type="text" id="inputChapterId" required placeholder="如 ch-1-1">
+                </label>
+                <label class="field field-xs">
+                  <span>卷号</span>
+                  <input type="number" id="inputVolume" min="1" step="1" value="1" required>
+                </label>
+                <label class="field field-xs">
+                  <span>章序</span>
+                  <input type="number" id="inputOrder" min="1" step="1" value="1" required>
+                </label>
+                <label class="field field-grow">
+                  <span>章节标题</span>
+                  <input type="text" id="inputChapterTitle" placeholder="例如：第一章 春雨初霁">
+                </label>
+              </div>
+
+              <div class="mode-row" id="editModeRow" hidden>
+                <div class="mode-group" role="radiogroup" aria-label="编辑方式">
+                  <span class="mode-label">修改方式：</span>
+                  <label class="radio-chip">
+                    <input type="radio" name="editMode" value="replace" checked>
+                    <span>整章改写 (replace)</span>
+                  </label>
+                  <label class="radio-chip">
+                    <input type="radio" name="editMode" value="append">
+                    <span>续写追加 (append)</span>
+                  </label>
+                  <label class="radio-chip">
+                    <input type="radio" name="editMode" value="range">
+                    <span>局部替换 (range)</span>
+                  </label>
+                </div>
+
+                <div class="chapter-actions">
+                  <button type="button" class="btn btn-ghost btn-xs" id="btnToggleLock">锁定章节</button>
+                  <button type="button" class="btn btn-danger-ghost btn-xs" id="btnProposeDelete">生成删章提案</button>
+                </div>
+              </div>
+
+              <!-- Protected / Locked Notices -->
+              <div class="notice-strip" id="chapterProtectionNotice" hidden></div>
+
+              <!-- Range Span Controls -->
+              <div class="range-controls" id="rangeControls" hidden>
+                <div class="range-inputs">
+                  <label class="field field-xs">
+                    <span>起始位置 (含)</span>
+                    <input type="number" id="inputSpanStart" min="0" step="1" value="0">
+                  </label>
+                  <label class="field field-xs">
+                    <span>结束位置 (不含)</span>
+                    <input type="number" id="inputSpanEnd" min="0" step="1" value="0">
+                  </label>
+                  <button type="button" class="btn btn-ghost btn-xs" id="btnPickRangeFromOfficial">
+                    从正式稿选区填入
+                  </button>
+                  <span class="range-hint" id="rangeMetaHint">官方原文共 0 字</span>
+                </div>
+                <div class="range-preview-box">
+                  <div class="range-preview-label">将替换的正式稿片段（可在下方选中文字后点击「从正式稿选区填入」）：</div>
+                  <textarea id="officialRangePicker" class="range-source-textarea" readonly rows="3"></textarea>
+                  <div class="range-selected-slice" id="rangeSelectedSlice"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="editor-paper">
+              <div class="editor-paper-head">
+                <span id="editorTextLabel">候选正文内容</span>
+                <span class="char-counter" id="editorCharCount">0 字</span>
+              </div>
+              <textarea
+                id="inputChapterText"
+                class="manuscript-textarea"
+                placeholder="在此撰写或修改章节正文……&#10;&#10;提示：提交后仅生成待审提案（pending），可在右侧核对差异后再明确决定批准或拒绝。"
+                required
+              ></textarea>
+            </div>
+
+            <div class="editor-footer">
+              <div class="editor-footer-left">
+                <span class="baseline-chip" id="editorBaselineChip">基线：v0</span>
+                <span class="dirty-chip" id="editorDirtyChip" hidden>有未提交编辑</span>
+              </div>
+              <div class="editor-footer-right">
+                <button type="button" class="btn btn-ghost" id="btnResetEditor">还原为正式稿</button>
+                <button type="submit" class="btn btn-primary" id="btnSubmitProposal">
+                  生成待审提案
+                </button>
+              </div>
+            </div>
+          </form>
+
+          <!-- Stale Merge Side-by-Side Comparison (Shown on STALE conflict) -->
+          <div class="stale-compare-panel" id="staleComparePanel" hidden>
+            <div class="stale-compare-head">
+              <h4>基线冲突对照：最新正式稿 vs 本地编辑内容</h4>
+              <button type="button" class="btn btn-ghost btn-xs" id="btnCloseStaleCompare">收起对照</button>
+            </div>
+            <div class="stale-compare-grid">
+              <div class="stale-col">
+                <div class="stale-col-title">最新正式稿（<span id="staleOfficialVer"></span>）</div>
+                <pre class="stale-pre" id="staleOfficialText"></pre>
+              </div>
+              <div class="stale-col">
+                <div class="stale-col-title">本地未落盘草稿（保留内容）</div>
+                <pre class="stale-pre" id="staleLocalText"></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 2: Official Chapter Readback -->
+        <div class="pane-body" id="paneReadback" hidden>
+          <div class="readback-sheet" id="readbackSheet">
+            <div class="empty-hint">请选择章节以回读正式稿</div>
+          </div>
+        </div>
+
+        <!-- Tab 3: Full Book Official Readback -->
+        <div class="pane-body" id="paneRenderBook" hidden>
+          <div class="render-toolbar">
+            <div class="render-controls">
+              <label class="checkbox-inline">
+                <input type="checkbox" id="chkRenderMarkdown">
+                <span>Markdown 标题格式</span>
+              </label>
+            </div>
+            <div class="render-status" id="renderStatus"></div>
+          </div>
+          <div class="render-warnings" id="renderWarnings" hidden></div>
+          <article class="render-output" id="renderOutput">
+            <div class="empty-hint">选择作品后可按卷章顺序回读完整正式稿。</div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Right Rail: Proposal Diff & Explicit Approval -->
+      <aside class="rail-right">
+        <div class="section-header right-header">
+          <h2>提案差异与审批</h2>
+          <div class="draft-lookup-wrap">
+            <button type="button" class="btn btn-ghost btn-xs" id="btnToggleDraftList" title="查询或切换本书提案">
+              提案查询 <span class="count-pill" id="draftListCount">0</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Book Drafts Lookup & Session List Drawer -->
+        <div class="draft-history-panel" id="draftHistoryPanel" hidden>
+          <div class="draft-lookup-bar">
+            <input type="text" id="inputDraftLookup" placeholder="输入 Draft ID 查询后端状态">
+            <button type="button" class="btn btn-secondary btn-xs" id="btnLookupDraft">查询</button>
+          </div>
+          <div class="draft-history-list" id="draftHistoryList">
+            <div class="empty-hint">暂无提案记录，可输入 Draft ID 查询</div>
+          </div>
+        </div>
+
+        <!-- Active Proposal Viewer -->
+        <div class="proposal-container" id="proposalContainer">
+          <div class="empty-proposal" id="proposalEmpty">
+            <div class="empty-proposal-title">尚无选中提案</div>
+            <p>在中间编辑器修改或新建章节并点击「生成待审提案」后，此处将展示完整差异、审稿提示与审批控制。</p>
+            <p class="policy-note">约束：正式稿只读，所有写入须经作者核对作品、基线与差异后明确批准或拒绝。</p>
+          </div>
+
+          <div class="proposal-detail" id="proposalDetail" hidden>
+            <!-- Proposal Meta -->
+            <div class="proposal-meta-card">
+              <div class="proposal-status-row">
+                <span class="status-badge" id="propStatusBadge">pending</span>
+                <span class="proposal-base-tag" id="propBaseTag">基线 v0</span>
+              </div>
+              <dl class="meta-kv">
+                <dt>所属作品</dt>
+                <dd id="propBookLabel"></dd>
+                <dt>提案 ID</dt>
+                <dd><code id="propDraftId"></code></dd>
+                <dt>摘要校验</dt>
+                <dd><code id="propPreviewHash" class="hash-code"></code></dd>
+                <dt id="propParentLabel" hidden>关联原稿</dt>
+                <dd id="propParentVal" hidden><code id="propParentId"></code></dd>
+                <dt>影响记录</dt>
+                <dd id="propAffected"></dd>
+              </dl>
+            </div>
+
+            <!-- Stale Warning inside Proposal -->
+            <div class="proposal-stale-alert" id="propStaleAlert" hidden>
+              <strong>基线已过期 (STALE)</strong>
+              <p id="propStaleMsg"></p>
+              <button type="button" class="btn btn-secondary btn-xs" id="btnStaleRecoverFromProp">
+                刷新最新正式稿并重新制稿
+              </button>
+            </div>
+
+            <!-- Review Warnings -->
+            <div class="proposal-warnings" id="propWarningsBox" hidden>
+              <h3>审稿提示 (<span id="propWarningsCount">0</span>)</h3>
+              <ul class="warnings-list" id="propWarningsList"></ul>
+            </div>
+
+            <!-- Changes Diff List -->
+            <div class="proposal-changes">
+              <div class="changes-head">
+                <h3>变更差异 (<span id="propChangesCount">0</span>)</h3>
+                <span class="changes-hint">红删 · 绿增</span>
+              </div>
+              <div id="propChangesList" class="changes-list"></div>
+            </div>
+
+            <!-- Explicit Delete Confirmation Box -->
+            <div class="delete-confirm-box" id="deleteConfirmBox" hidden>
+              <div class="delete-confirm-title">删章二次确认（契约要求 confirm_delete）</div>
+              <p>本提案包含删除章节操作。请明确勾选确认以下将被删除的章节 ID：</p>
+              <div id="deleteConfirmList" class="delete-confirm-list"></div>
+            </div>
+
+            <!-- Explicit Approval Action Bar -->
+            <div class="decision-bar" id="decisionBar">
+              <div class="decision-buttons">
+                <button type="button" class="btn btn-approve" id="btnApproveDraft">
+                  批准写入正式稿
+                </button>
+                <button type="button" class="btn btn-reject" id="btnRejectDraft">
+                  拒绝提案
+                </button>
+              </div>
+              <button type="button" class="btn btn-secondary btn-block" id="btnLoadDraftToEditor">
+                载入此稿到编辑器重新制稿
+              </button>
+              <p class="decision-note" id="decisionNote">
+                批准前请核对作品、基线版本与差异；系统绝不会自动审批。
+              </p>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Collapsible Contract Log Drawer -->
+    <section class="log-drawer" id="logDrawer" hidden aria-label="契约通信日志">
+      <div class="log-drawer-header">
+        <div class="log-drawer-title">
+          <strong>POST /api 契约通信日志</strong>
+          <span class="log-meta">请求头：<code>X-Novel-Client: workspace</code> · 协议：<code>contract: 1</code></span>
+        </div>
+        <div class="log-drawer-actions">
+          <button type="button" class="btn btn-ghost btn-xs" id="btnClearLog">清空日志</button>
+          <button type="button" class="btn btn-ghost btn-xs" id="btnCloseLog">收起</button>
+        </div>
+      </div>
+      <div class="log-list" id="logList"></div>
+    </section>
+  </div>
+
+  <!-- Create Book Modal -->
+  <div class="modal-backdrop" id="createBookModal" hidden role="dialog" aria-modal="true" aria-labelledby="createBookTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="createBookTitle">新建作品</h3>
+        <button type="button" class="btn-icon" id="btnCloseCreateBook" aria-label="关闭">×</button>
+      </div>
+      <form id="createBookForm" autocomplete="off">
+        <div class="modal-body">
+          <label class="field">
+            <span>作品名称 <em class="req">*</em></span>
+            <input type="text" id="inputBookTitle" required placeholder="例如：江南雨巷" maxlength="100">
+            <small class="field-help">允许同名作品，系统按唯一 Book ID 严格隔离。</small>
+          </label>
+          <label class="field">
+            <span>题材类型</span>
+            <input type="text" id="inputBookGenre" placeholder="例如：奇幻、悬疑、历史、都市" value="幻想" maxlength="50">
+          </label>
+          <div class="modal-error" id="createBookError" hidden></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" id="btnCancelCreateBook">取消</button>
+          <button type="submit" class="btn btn-primary" id="btnConfirmCreateBook">创建作品</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

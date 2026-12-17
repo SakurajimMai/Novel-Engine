@@ -1,0 +1,4 @@
+{
+  "写作": {"name":"执笔","model":"manual","skills":[{"inline":"按场景目标起草，标注偏离。"}]},
+  "审稿": {"write":false,"skills":[{"file":"/opt/novel/review/SKILL.md","enabled":false}]}
+}
